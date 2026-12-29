@@ -321,7 +321,6 @@ fun StaffDirectory(onSignOut: () -> Unit) {
             error = null
         } catch (e: Exception) {
             error = e.localizedMessage ?: e.toString()
-            Log.e("THOZHI_DEBUG", "Staff loading failed", e)
         } finally {
             loading = false
         }
