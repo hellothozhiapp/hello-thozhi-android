@@ -149,7 +149,7 @@ fun PhoneOtpLogin(onSignedIn: () -> Unit) {
         }
         Spacer(Modifier.height(16.dp))
         Button(
-            enabled = !busy && (if (verificationId == null) phone.filter { it.isDigit() }.length == 13 else otp.length == 6),
+            enabled = !busy && (if (verificationId == null) phone.filter { it.isDigit() }.length == 12 else otp.length == 6),
             onClick = {
                 busy = true
                 message = null
