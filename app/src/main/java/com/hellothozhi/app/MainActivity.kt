@@ -63,17 +63,41 @@ class ThozhiRepository(
 
 class OtpAuth {
     private val auth = FirebaseAuth.getInstance()
+    
+fun requestOtp(
+    activity: android.app.Activity,
+    phoneE164: String,
+    onCodeSent: (String) -> Unit,
+    onFailure: (String) -> Unit
+) {
+    val options = PhoneAuthOptions.newBuilder(auth)
+        .setPhoneNumber(phoneE164)
+        .setTimeout(60L, TimeUnit.SECONDS)
+        .setActivity(activity)
+        .setCallbacks(object :
+            PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
 
-    fun requestOtp(
-        activity: android.app.Activity,
-        phoneE164: String,
-        onCodeSent: (String) -> Unit,
-        onFailure: (String) -> Unit
-    ) {
-        val options = PhoneAuthOptions.newBuilder(auth)
-            .setPhoneNumber(phoneE164)
-            .setTimeout(60L, TimeUnit.SECONDS)
-            .setActivity(activity)
+            override fun onVerificationCompleted(
+                credential: PhoneAuthCredential
+            ) {
+                auth.signInWithCredential(credential)
+                    .addOnFailureListener {
+                        onFailure(it.localizedMessage ?: "Login failed")
+                    }
+            }
+
+            override fun onVerificationFailed(
+                e: FirebaseException
+            ) {
+                e.printStackTrace()
+                onFailure(e.localizedMessage ?: "OTP failed")
+            }
+
+            override fun onCodeSent(
+                id: String,
+                token: PhoneAuthProvider.ForceResendingToken
+            ) {
+                onCodeSent(id)
             .setCallbacks(object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
                 override fun onVerificationCompleted(credential: com.google.firebase.auth.PhoneAuthCredential) {
                     auth.signInWithCredential(credential)
