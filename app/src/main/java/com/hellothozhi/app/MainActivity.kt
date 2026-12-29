@@ -55,8 +55,6 @@ class ThozhiRepository(
     suspend fun getVisibleStaff(): List<Staff> {
         // Offline profiles are intentionally excluded from the user-facing directory.
         val snapshot = db.collection("staff").get().await()
-            .whereIn("status", listOf("ONLINE", "BUSY"))
-            .get().await()
         return snapshot.documents.mapNotNull { doc ->
             doc.toObject(Staff::class.java)?.copy(id = doc.id)
         }.sortedWith(compareBy<Staff> { it.status != "ONLINE" }.thenBy { it.name })
