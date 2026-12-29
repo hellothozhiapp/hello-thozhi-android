@@ -384,6 +384,11 @@ fun StaffDirectory(onSignOut: () -> Unit) {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (!loading && error == null && online.isEmpty() && busy.isEmpty()) {
+                   item {
+                 Text("No Thozhi available. Please try Refresh.")
+    }
+                    }
                     items(online, key = { it.id }) { item ->
                         StaffCard(
                             item,
