@@ -51,35 +51,41 @@ data class Staff(
     val lifetimeCompletedMinutes: Long = 0
 )
 
+
 class ThozhiRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
     suspend fun getVisibleStaff(): List<Staff> {
-
         val snapshot = db.collection("staff")
-            .get(com.google.firebase.firestore.Source.SERVER)
+            .get()
             .await()
 
-        val allStaff = snapshot.documents.map { doc ->
-
-            val languages = (doc.get("languages") as? List<*>)
-                ?.mapNotNull { it?.toString() }
-                ?: emptyList()
-
+        return snapshot.documents.map { doc ->
             Staff(
                 id = doc.id,
-                name = doc.getString("name") ?: "",
-                photoUrl = doc.getString("photoUrl") ?: "",
-                status = doc.getString("status")
-                    ?.trim()?.uppercase() ?: "OFFLINE",
-                languages = languages,
-                intro = doc.getString("intro") ?: "",
+                name = doc.get("name")?.toString() ?: "",
+                photoUrl = doc.get("photoUrl")?.toString() ?: "",
+                status = doc.get("status")
+                    ?.toString()
+                    ?.trim()
+                    ?.uppercase()
+                    ?: "OFFLINE",
+                languages = (doc.get("languages") as? List<*>)
+                    ?.mapNotNull { it?.toString() }
+                    ?: emptyList(),
+                intro = doc.get("intro")?.toString() ?: "",
                 lifetimeCompletedMinutes =
-                    doc.getLong("lifetimeCompletedMinutes") ?: 0L
+                    (doc.get("lifetimeCompletedMinutes") as? Number)
+                        ?.toLong() ?: 0L
             )
-        }
-
-
+        }.filter {
+            it.status == "ONLINE" || it.status == "BUSY"
+        }.sortedWith(
+            compareBy<Staff> { it.status != "ONLINE" }
+                .thenBy { it.name }
+        )
+    }
+}
         val visibleStaff = allStaff
             .filter {
                 it.status == "ONLINE" || it.status == "BUSY"
@@ -314,18 +320,19 @@ fun StaffDirectory(onSignOut: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<Staff?>(null) }
-
-    LaunchedEffect(Unit) {
-        try {
-            staff = repo.getVisibleStaff()
-            error = null
-        } catch (e: Exception) {
-            error = e.localizedMessage ?: e.toString()
-        } finally {
-            loading = false
-        }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    LaunchedEffect(refreshKey) {
+    loading = true
+    try {
+        staff = repo.getVisibleStaff()
+        error = null
+    } catch (e: Exception) {
+        error = e.localizedMessage ?: "Staff loading failed"
+    } finally {
+        loading = false
     }
-
+    }
+    
     Scaffold(
         topBar = {
             TopAppBar(
@@ -364,11 +371,15 @@ fun StaffDirectory(onSignOut: () -> Unit) {
                 val online = staff.filter { it.status == "ONLINE" }
                 val busy = staff.filter { it.status == "BUSY" }
 
-                Text(
-                    "${online.size} online now",
-                    color = MaterialTheme.colorScheme.primary
-                )
-
+                TextButton(
+    onClick = {
+        loading = true
+        error = null
+        refreshKey++
+    }
+) {
+    Text("Refresh")
+                }
                 Spacer(Modifier.height(12.dp))
 
                 if (loading) {
