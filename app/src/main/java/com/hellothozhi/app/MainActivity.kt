@@ -312,7 +312,7 @@ fun StaffProfile(staff: Staff, onBack: () -> Unit) {
         Text("${staff.lifetimeCompletedMinutes} completed call minutes")
         Text("Languages: ${staff.languages.joinToString().ifBlank { "Not added yet" }}")
         Text(staff.intro.ifBlank { "Introduction will be available soon." })
-        Text("Status: ${staff.status}")
+        Text("Status: ${staff.status.uppercase()}")
         if (staff.status == "ONLINE") Button(onClick = { /* TODO: request backend-authorized call session */ }) { Text("Start voice call") }
     }
 }
