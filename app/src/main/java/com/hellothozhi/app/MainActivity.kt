@@ -66,16 +66,16 @@ class ThozhiRepository(
 
         if (snapshot.isEmpty) {
             throw Exception(
-                "Staff collection-ல் எந்த document-ம் கிடைக்கவில்லை."
+                "staff collection-ல் எந்த document-ம் கிடைக்கவில்லை."
             )
         }
 
-        val all Staff = snapshot.documents.map { doc ->
+        val allstaff = snapshot.documents.map { doc ->
             val languages = (doc.get("languages") as? List<*>)
                 ?.mapNotNull { it?.toString() }
                 ?: emptyList()
 
-            Staff(
+            staff(
                 id = doc.id,
                 name = doc.getString("name") ?: "",
                 photoUrl = doc.getString("photoUrl") ?: "",
@@ -88,26 +88,26 @@ class ThozhiRepository(
         }
 
         android.util.Log.d(
-            "THOZHI_DEBUG",
-            "Staff data: $allStaff"
+            "THOZHI",
+            "staff data: $allstaff"
         )
 
-        val visibleStaff = allStaff.filter {
+        val visiblestaff = allStaff.filter {
             it.status.trim().uppercase() == "ONLINE" ||
             it.status.trim().uppercase() == "BUSY"
         }.sortedWith(
-            compareBy<Staff> {
+            compareBy<staff> {
                 it.status.trim().uppercase() != "ONLINE"
             }.thenBy { it.name }
         )
 
-        if (visibleStaff.isEmpty()) {
+        if (visiblestaff.isEmpty()) {
             throw Exception(
                 "Documents கிடைத்தன. ஆனால் ONLINE அல்லது BUSY staff இல்லை. Data: $allStaff"
             )
         }
 
-        return visibleStaff
+        return visiblestaff
     }
 }
     class OtpAuth {
@@ -167,7 +167,7 @@ fun HelloThozhiApp() {
             onSignedIn = { signedIn = true }
         )
     } else {
-        StaffDirectory(onSignOut = {
+        staffDirectory(onSignOut = {
             auth.signOut()
             signedIn = false
         })
