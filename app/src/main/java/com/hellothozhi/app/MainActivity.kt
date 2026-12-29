@@ -58,13 +58,13 @@ data class Staff(
             .await()
 
         android.util.Log.d(
-            "THOZHI_DEBUG",
+            "THOZHI_",
             "Staff documents found: ${snapshot.size()}"
         )
 
         snapshot.documents.forEach { doc ->
             android.util.Log.d(
-                "THOZHI_DEBUG",
+                "THOZHI_",
                 "Staff data: ${doc.data}"
             )
         }
