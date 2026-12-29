@@ -55,7 +55,7 @@ class ThozhiRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
     suspend fun getVisibleStaff(): List<Staff> {
-        val snapshot = db.collection("staff")
+        val snapshot = db.collection("Staff")
             .get(com.google.firebase.firestore.Source.SERVER)
             .await()
 
@@ -66,11 +66,11 @@ class ThozhiRepository(
 
         if (snapshot.isEmpty) {
             throw Exception(
-                "staff collection-ல் எந்த document-ம் கிடைக்கவில்லை."
+                "Staff collection-ல் எந்த document-ம் கிடைக்கவில்லை."
             )
         }
 
-        val allStaff = snapshot.documents.map { doc ->
+        val all Staff = snapshot.documents.map { doc ->
             val languages = (doc.get("languages") as? List<*>)
                 ?.mapNotNull { it?.toString() }
                 ?: emptyList()
