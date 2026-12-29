@@ -239,7 +239,7 @@ fun StaffDirectory(onSignOut: () -> Unit) {
 
     LaunchedEffect(Unit) {
         try { staff = repo.getVisibleStaff() }
-        catch (e: Exception) { error = "Staff list could not be loaded. Please try again." }
+        catch (e: Exception) { error = e.localizedMessage ?: e.toString() }
         finally { loading = false }
     }
 
