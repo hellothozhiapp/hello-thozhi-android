@@ -82,11 +82,10 @@ class ThozhiRepository(
             it.status == "ONLINE" || it.status == "BUSY"
         }.sortedWith(
             compareBy<Staff> { it.status != "ONLINE" }
-                .thenBy { it.name }
-        )
+                .thenBy { it.name }        )
     }
 }
-        
+
 class OtpAuth {
     private val auth = FirebaseAuth.getInstance()
 
@@ -96,7 +95,8 @@ class OtpAuth {
         onCodeSent: (String) -> Unit,
         onFailure: (String) -> Unit
     ) {
-        val options = PhoneAuthOptions.newBuilder(auth)
+    
+    val options = PhoneAuthOptions.newBuilder(auth)
             .setPhoneNumber(phoneE164)
             .setTimeout(60L, TimeUnit.SECONDS)
             .setActivity(activity)
