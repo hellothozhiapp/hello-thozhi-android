@@ -264,6 +264,7 @@ fun StaffDirectory(onSignOut: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 if (loading) CircularProgressIndicator()
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Text("DEBUG: " + staff.joinToString { "${it.name} - ${it.status}" })
                 val online = staff.filter { it.status.trim().uppercase() == "ONLINE" }
                 val busy = staff.filter { it.status.trim().uppercase() == "BUSY" }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
