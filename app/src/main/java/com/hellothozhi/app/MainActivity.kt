@@ -86,19 +86,7 @@ class ThozhiRepository(
         )
     }
 }
-        val visibleStaff = allStaff
-            .filter {
-                it.status == "ONLINE" || it.status == "BUSY"
-            }
-            .sortedWith(
-                compareBy<Staff> { it.status != "ONLINE" }
-                    .thenBy { it.name }
-            )
-
-        return visibleStaff
-    }
-}
-
+        
 class OtpAuth {
     private val auth = FirebaseAuth.getInstance()
 
