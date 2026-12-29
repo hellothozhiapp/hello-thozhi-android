@@ -1,7 +1,6 @@
 package com.hellothozhi.app
 
 import android.os.Bundle
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
@@ -61,8 +60,6 @@ class ThozhiRepository(
             .get(com.google.firebase.firestore.Source.SERVER)
             .await()
 
-        Log.d("THOZHI_DEBUG", "Documents found: ${snapshot.size()}")
-
         val allStaff = snapshot.documents.map { doc ->
 
             val languages = (doc.get("languages") as? List<*>)
@@ -82,7 +79,6 @@ class ThozhiRepository(
             )
         }
 
-        Log.d("THOZHI_DEBUG", "Staff data: $allStaff")
 
         val visibleStaff = allStaff
             .filter {
@@ -92,8 +88,6 @@ class ThozhiRepository(
                 compareBy<Staff> { it.status != "ONLINE" }
                     .thenBy { it.name }
             )
-
-        Log.d("THOZHI_DEBUG", "Visible staff: $visibleStaff")
 
         return visibleStaff
     }
