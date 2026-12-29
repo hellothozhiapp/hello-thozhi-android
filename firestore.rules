@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() && request.auth.token.role == 'admin';
+    }
+    match /staff/{staffId} {
+      allow read: if signedIn() && resource.data.status in ['ONLINE', 'BUSY'];
+      // Staff profile and status writes must go through trusted Cloud Functions.
+      allow write: if false;
+    }
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid || isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid;
+      allow update, delete: if signedIn() && request.auth.uid == uid;
+    }
+    match /wallets/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid || isAdmin();
+      allow write: if false; // server-only ledger updates
+    }
+    match /calls/{callId} {
+      allow read: if signedIn() &&
+        (resource.data.userId == request.auth.uid ||
+         resource.data.staffUid == request.auth.uid || isAdmin());
+      allow write: if false; // server-only call state and settlement
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

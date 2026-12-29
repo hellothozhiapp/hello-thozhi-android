@@ -1,0 +1,292 @@
+package com.hellothozhi.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.PhoneAuthOptions
+import com.google.firebase.auth.PhoneAuthProvider
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import java.util.concurrent.TimeUnit
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        FirebaseApp.initializeApp(this)
+        setContent { MaterialTheme { HelloThozhiApp() } }
+    }
+}
+
+enum class StaffStatus { ONLINE, BUSY }
+data class Staff(
+    val id: String = "",
+    val name: String = "",
+    val photoUrl: String = "",
+    val status: String = "OFFLINE",
+    val languages: List<String> = emptyList(),
+    val intro: String = "",
+    val lifetimeCompletedMinutes: Long = 0
+)
+
+class ThozhiRepository(
+    private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
+) {
+    suspend fun getVisibleStaff(): List<Staff> {
+        // Offline profiles are intentionally excluded from the user-facing directory.
+        val snapshot = db.collection("staff")
+            .whereIn("status", listOf("ONLINE", "BUSY"))
+            .get().await()
+        return snapshot.documents.mapNotNull { doc ->
+            doc.toObject(Staff::class.java)?.copy(id = doc.id)
+        }.sortedWith(compareBy<Staff> { it.status != "ONLINE" }.thenBy { it.name })
+    }
+}
+
+class OtpAuth {
+    private val auth = FirebaseAuth.getInstance()
+
+    fun requestOtp(
+        activity: android.app.Activity,
+        phoneE164: String,
+        onCodeSent: (String) -> Unit,
+        onFailure: (String) -> Unit
+    ) {
+        val options = PhoneAuthOptions.newBuilder(auth)
+            .setPhoneNumber(phoneE164)
+            .setTimeout(60L, TimeUnit.SECONDS)
+            .setActivity(activity)
+            .setCallbacks(object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+                override fun onVerificationCompleted(credential: com.google.firebase.auth.PhoneAuthCredential) {
+                    auth.signInWithCredential(credential)
+                }
+                override fun onVerificationFailed(e: Exception) { onFailure(e.localizedMessage ?: "OTP failed") }
+                override fun onCodeSent(id: String, token: PhoneAuthProvider.ForceResendingToken) { onCodeSent(id) }
+            }).build()
+        PhoneAuthProvider.verifyPhoneNumber(options)
+    }
+
+    suspend fun verifyOtp(verificationId: String, code: String) {
+        val credential = PhoneAuthProvider.getCredential(verificationId, code)
+        auth.signInWithCredential(credential).await()
+    }
+}
+
+@Composable
+fun HelloThozhiApp() {
+    val auth = remember { FirebaseAuth.getInstance() }
+    var signedIn by remember { mutableStateOf(auth.currentUser != null) }
+    if (!signedIn) {
+        PhoneOtpLogin(
+            onSignedIn = { signedIn = true }
+        )
+    } else {
+        StaffDirectory(onSignOut = {
+            auth.signOut()
+            signedIn = false
+        })
+    }
+}
+
+@Composable
+fun PhoneOtpLogin(onSignedIn: () -> Unit) {
+    val context = LocalContext.current
+    val activity = context as? android.app.Activity
+    val auth = remember { OtpAuth() }
+    var phone by remember { mutableStateOf("+91") }
+    var otp by remember { mutableStateOf("") }
+    var verificationId by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("HELLO THOZHI", style = MaterialTheme.typography.headlineMedium)
+        Spacer(Modifier.height(8.dp))
+        Text("உங்கள் மொபைல் எண்ணை உள்ளிட்டு தொடரவும்")
+        Spacer(Modifier.height(24.dp))
+        OutlinedTextField(
+            value = phone,
+            onValueChange = { phone = it },
+            label = { Text("Mobile number (+91...)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (verificationId != null) {
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = otp,
+                onValueChange = { otp = it.filter(Char::isDigit).take(6) },
+                label = { Text("6-digit OTP") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Button(
+            enabled = !busy && (if (verificationId == null) phone.length >= 10 else otp.length == 6),
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                busy = true
+                message = null
+                if (verificationId == null) {
+                    if (activity == null) {
+                        busy = false
+                        message = "Please open the app on an Android device."
+                    } else {
+                        auth.requestOtp(
+                            activity = activity,
+                            phoneE164 = phone.trim(),
+                            onCodeSent = { id ->
+                                verificationId = id
+                                busy = false
+                                message = "OTP அனுப்பப்பட்டது. SMS-ல் வந்த குறியீட்டை உள்ளிடுங்கள்."
+                            },
+                            onFailure = { error ->
+                                busy = false
+                                message = error
+                            }
+                        )
+                    }
+                } else {
+                    val id = verificationId!!
+                    kotlinx.coroutines.MainScope().launch {
+                        try {
+                            auth.verifyOtp(id, otp)
+                            onSignedIn()
+                        } catch (e: Exception) {
+                            message = e.localizedMessage ?: "OTP சரிபார்க்க முடியவில்லை."
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            }
+        ) {
+            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            else Text(if (verificationId == null) "Send OTP" else "Verify OTP")
+        }
+        message?.let {
+            Spacer(Modifier.height(12.dp))
+            Text(it, color = MaterialTheme.colorScheme.error)
+        }
+        TextButton(onClick = {
+            verificationId = null
+            otp = ""
+            message = null
+        }) { Text("Change mobile number") }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "தொடர்வதன் மூலம் HELLO THOZHI சேவை விதிமுறைகள் மற்றும் தனியுரிமைக் கொள்கையை ஏற்கிறீர்கள்.",
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
+}
+
+@Composable
+fun StaffDirectory(onSignOut: () -> Unit) {
+    val repo = remember { ThozhiRepository() }
+    var staff by remember { mutableStateOf<List<Staff>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var selected by remember { mutableStateOf<Staff?>(null) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        try { staff = repo.getVisibleStaff() }
+        catch (e: Exception) { error = "Staff list could not be loaded. Please try again." }
+        finally { loading = false }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("HELLO THOZHI", style = MaterialTheme.typography.titleLarge) },
+                actions = { TextButton(onClick = onSignOut) { Text("Sign out") } }
+            )
+        }
+    ) { padding ->
+        if (selected != null) {
+            StaffProfile(selected!!, onBack = { selected = null })
+        } else {
+            Column(Modifier.padding(padding).fillMaxSize().padding(16.dp)) {
+                Text("Available Thozhi", style = MaterialTheme.typography.headlineSmall)
+                Text("${staff.count { it.status == "ONLINE" }} online now", color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(12.dp))
+                if (loading) CircularProgressIndicator()
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                val online = staff.filter { it.status == "ONLINE" }
+                val busy = staff.filter { it.status == "BUSY" }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(online, key = { it.id }) { item ->
+                        StaffCard(item, onClick = { selected = item }, canCall = true)
+                    }
+                    if (busy.isNotEmpty()) {
+                        item { Spacer(Modifier.height(8.dp)); Text("Busy now", style = MaterialTheme.typography.titleMedium) }
+                        items(busy, key = { it.id }) { item ->
+                            StaffCard(item, onClick = { selected = item }, canCall = false)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun StaffCard(staff: Staff, onClick: () -> Unit, canCall: Boolean) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(42.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(staff.name, style = MaterialTheme.typography.titleMedium)
+                Text("${staff.lifetimeCompletedMinutes} completed call minutes")
+                Text(if (canCall) "Online" else "Busy", color = if (canCall) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary)
+            }
+            if (canCall) {
+                FilledTonalButton(onClick = onClick) {
+                    Icon(Icons.Default.Call, contentDescription = null)
+                    Spacer(Modifier.width(4.dp)); Text("Profile")
+                }
+            } else { Text("Busy", style = MaterialTheme.typography.labelLarge) }
+        }
+    }
+}
+
+@Composable
+fun StaffProfile(staff: Staff, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TextButton(onClick = onBack) { Text("← Back") }
+        Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(72.dp))
+        Text(staff.name, style = MaterialTheme.typography.headlineMedium)
+        Text("${staff.lifetimeCompletedMinutes} completed call minutes")
+        Text("Languages: ${staff.languages.joinToString().ifBlank { "Not added yet" }}")
+        Text(staff.intro.ifBlank { "Introduction will be available soon." })
+        Text("Status: ${staff.status}")
+        if (staff.status == "ONLINE") Button(onClick = { /* TODO: request backend-authorized call session */ }) { Text("Start voice call") }
+    }
+}

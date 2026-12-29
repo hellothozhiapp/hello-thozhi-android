@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "677823429281",
+    "project_id": "hello-thozhi-c88ac",
+    "storage_bucket": "hello-thozhi-c88ac.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:677823429281:android:94e3293ef8fec45fb60ee0",
+        "android_client_info": {
+          "package_name": "com.hellothozhi.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBsyRqarXTIb97CBDZk39AmmzKbi_hFsW0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
