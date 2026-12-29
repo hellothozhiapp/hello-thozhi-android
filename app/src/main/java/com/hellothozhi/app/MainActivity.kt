@@ -23,6 +23,8 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.PhoneAuthOptions
 import com.google.firebase.auth.PhoneAuthProvider
+import com.google.firebase.FirebaseException
+import com.google.firebase.auth.PhoneAuthCredential
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -61,57 +63,51 @@ class ThozhiRepository(
     }
 }
 
+
 class OtpAuth {
     private val auth = FirebaseAuth.getInstance()
-    
-fun requestOtp(
-    activity: android.app.Activity,
-    phoneE164: String,
-    onCodeSent: (String) -> Unit,
-    onFailure: (String) -> Unit
-) {
-    val options = PhoneAuthOptions.newBuilder(auth)
-        .setPhoneNumber(phoneE164)
-        .setTimeout(60L, TimeUnit.SECONDS)
-        .setActivity(activity)
-        .setCallbacks(object :
-            PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
 
-            override fun onVerificationCompleted(
-                credential: PhoneAuthCredential
-            ) {
-                auth.signInWithCredential(credential)
-                    .addOnFailureListener {
-                        onFailure(it.localizedMessage ?: "Login failed")
-                    }
-            }
+    fun requestOtp(
+        activity: android.app.Activity,
+        phoneE164: String,
+        onCodeSent: (String) -> Unit,
+        onFailure: (String) -> Unit
+    ) {
+        val options = PhoneAuthOptions.newBuilder(auth)
+            .setPhoneNumber(phoneE164)
+            .setTimeout(60L, TimeUnit.SECONDS)
+            .setActivity(activity)
+            .setCallbacks(object :
+                PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
 
-            override fun onVerificationFailed(
-                e: FirebaseException
-            ) {
-                e.printStackTrace()
-                onFailure(e.localizedMessage ?: "OTP failed")
-            }
-
-            override fun onCodeSent(
-                id: String,
-                token: PhoneAuthProvider.ForceResendingToken
-            ) {
-                onCodeSent(id)
-            .setCallbacks(object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
-                override fun onVerificationCompleted(credential: com.google.firebase.auth.PhoneAuthCredential) {
+                override fun onVerificationCompleted(
+                    credential: PhoneAuthCredential
+                ) {
                     auth.signInWithCredential(credential)
+                        .addOnFailureListener { error ->
+                            onFailure(error.message ?: "Login failed")
+                        }
                 }
-                override fun onVerificationFailed(e: com.google.firebase.FirebaseException) {
-    e.printStackTrace()
+
+                override fun onVerificationFailed(e: FirebaseException) {
+                    onFailure(e.message ?: "OTP failed")
                 }
-                override fun onCodeSent(id: String, token: PhoneAuthProvider.ForceResendingToken) { onCodeSent(id) }
-            }).build()
+
+                override fun onCodeSent(
+                    id: String,
+                    token: PhoneAuthProvider.ForceResendingToken
+                ) {
+                    onCodeSent(id)
+                }
+            })
+            .build()
+
         PhoneAuthProvider.verifyPhoneNumber(options)
     }
 
     suspend fun verifyOtp(verificationId: String, code: String) {
-        val credential = PhoneAuthProvider.getCredential(verificationId, code)
+        val credential =
+            PhoneAuthProvider.getCredential(verificationId, code)
         auth.signInWithCredential(credential).await()
     }
 }
