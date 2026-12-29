@@ -53,14 +53,24 @@ class ThozhiRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
   suspend fun getVisibleStaff(): List<Staff> {
-    val snapshot = db.collection("staff").get().await()
+    val snapshot = db.collection("staff")
+        .get(com.google.firebase.firestore.Source.SERVER)
+        .await()
 
-    android.util.Log.d("THOZHI_DEBUG", "Staff documents found: ${snapshot.size()}")
-
-    snapshot.documents.forEach {
-        android.util.Log.d("THOZHI_DEBUG", "Staff data: ${it.data}")
-    }
-
+    return snapshot.documents.mapNotNull { doc ->
+        val staff = doc.toObject(Staff::class.java)
+        staff?.copy(
+            id = doc.id,
+            status = doc.getString("status") ?: "OFFLINE"
+        )
+    }.filter {
+        it.status.trim().uppercase() == "ONLINE" ||
+        it.status.trim().uppercase() == "BUSY"
+    }.sortedWith(
+        compareBy<Staff> { it.status.trim().uppercase() != "ONLINE" }
+            .thenBy { it.name }
+    )
+  }
     return snapshot.documents.mapNotNull { doc ->
         doc.toObject(Staff::class.java)?.copy(id = doc.id)
     }
