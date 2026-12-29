@@ -33,7 +33,24 @@ import java.util.concurrent.TimeUnit
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
+        FirebaseApp.initializeApp(this)
+        setContent {
+            MaterialTheme {
+                HelloThozhiApp()
+            }
+        }
+    }
+}
+
+data class Staff(
+    val id: String = "",
+    val name: String = "",
+    val photoUrl: String = "",
+    val status: String = "OFFLINE",
+    val languages: List<String> = emptyList(),
+    val intro: String = "",
+    val lifetimeCompletedMinutes: Long = 0
+)  
 class ThozhiRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
