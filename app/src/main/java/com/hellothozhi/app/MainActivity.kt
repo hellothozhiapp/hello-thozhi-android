@@ -71,10 +71,12 @@ class ThozhiRepository(
             .thenBy { it.name }
     )
   }
-    return snapshot.documents.mapNotNull { doc ->
-        doc.toObject(Staff::class.java)?.copy(id = doc.id)
-    }
-  }  
+    val snapshot = db.collection("staff").get().await()
+
+android.util.Log.d("THOZHI_DEBUG", "Staff documents found: ${snapshot.size()}")
+
+snapshot.documents.forEach { doc ->
+    android.util.Log.d("THOZHI_DEBUG", "Staff data: ${doc.data}")
 }
 
 
