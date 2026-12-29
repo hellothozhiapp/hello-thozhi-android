@@ -49,11 +49,13 @@ data class Staff(
     val lifetimeCompletedMinutes: Long = 0
 )
 
-class ThozhiRepository(
+    class ThozhiRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
     suspend fun getVisibleStaff(): List<Staff> {
-        val snapshot = db.collection("staff").get().await()
+        val snapshot = db.collection("staff")
+            .get(com.google.firebase.firestore.Source.SERVER)
+            .await()
 
         android.util.Log.d(
             "THOZHI_DEBUG",
@@ -74,13 +76,15 @@ class ThozhiRepository(
                 status = doc.getString("status") ?: "OFFLINE"
             )
         }.filter {
-            it.status.trim().uppercase() in listOf("ONLINE", "BUSY")
+            it.status.trim().uppercase() == "ONLINE" ||
+            it.status.trim().uppercase() == "BUSY"
         }.sortedWith(
             compareBy<Staff> {
                 it.status.trim().uppercase() != "ONLINE"
             }.thenBy { it.name }
         )
     }
+}
     class OtpAuth {
     private val auth = FirebaseAuth.getInstance()
 
