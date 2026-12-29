@@ -110,25 +110,6 @@ class ThozhiRepository(
         return visibleStaff
     }
 }
-
-        }
-
-        return snapshot.documents.mapNotNull { doc ->
-            val staff = doc.toObject(Staff::class.java)
-            staff?.copy(
-                id = doc.id,
-                status = doc.getString("status") ?: "OFFLINE"
-            )
-        }.filter {
-            it.status.trim().uppercase() == "ONLINE" ||
-            it.status.trim().uppercase() == "BUSY"
-        }.sortedWith(
-            compareBy<Staff> {
-                it.status.trim().uppercase() != "ONLINE"
-            }.thenBy { it.name }
-        )
-    }
-}
     class OtpAuth {
     private val auth = FirebaseAuth.getInstance()
 
