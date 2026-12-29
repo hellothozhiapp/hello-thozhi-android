@@ -33,23 +33,8 @@ import java.util.concurrent.TimeUnit
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        FirebaseApp.initializeApp(this)
-        setContent { MaterialTheme { HelloThozhiApp() } }
-    }
-}
-
-enum class StaffStatus { ONLINE, BUSY }
-data class Staff(
-    val id: String = "",
-    val name: String = "",
-    val photoUrl: String = "",
-    val status: String = "OFFLINE",
-    val languages: List<String> = emptyList(),
-    val intro: String = "",
-    val lifetimeCompletedMinutes: Long = 0
-)
-
-    class ThozhiRepository(
+        
+class ThozhiRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
     suspend fun getVisibleStaff(): List<Staff> {
@@ -58,15 +43,57 @@ data class Staff(
             .await()
 
         android.util.Log.d(
-            "THOZHI_",
-            "Staff documents found: ${snapshot.size()}"
+            "THOZHI_DEBUG",
+            "Documents found: ${snapshot.size()}"
         )
 
-        snapshot.documents.forEach { doc ->
-            android.util.Log.d(
-                "THOZHI_",
-                "Staff data: ${doc.data}"
+        if (snapshot.isEmpty) {
+            throw Exception(
+                "staff collection-ல் எந்த document-ம் கிடைக்கவில்லை."
             )
+        }
+
+        val allStaff = snapshot.documents.map { doc ->
+            val languages = (doc.get("languages") as? List<*>)
+                ?.mapNotNull { it?.toString() }
+                ?: emptyList()
+
+            Staff(
+                id = doc.id,
+                name = doc.getString("name") ?: "",
+                photoUrl = doc.getString("photoUrl") ?: "",
+                status = doc.getString("status") ?: "OFFLINE",
+                languages = languages,
+                intro = doc.getString("intro") ?: "",
+                lifetimeCompletedMinutes =
+                    doc.getLong("lifetimeCompletedMinutes") ?: 0L
+            )
+        }
+
+        android.util.Log.d(
+            "THOZHI_DEBUG",
+            "Staff data: $allStaff"
+        )
+
+        val visibleStaff = allStaff.filter {
+            it.status.trim().uppercase() == "ONLINE" ||
+            it.status.trim().uppercase() == "BUSY"
+        }.sortedWith(
+            compareBy<Staff> {
+                it.status.trim().uppercase() != "ONLINE"
+            }.thenBy { it.name }
+        )
+
+        if (visibleStaff.isEmpty()) {
+            throw Exception(
+                "Documents கிடைத்தன. ஆனால் ONLINE அல்லது BUSY staff இல்லை. Data: $allStaff"
+            )
+        }
+
+        return visibleStaff
+    }
+}
+
         }
 
         return snapshot.documents.mapNotNull { doc ->
