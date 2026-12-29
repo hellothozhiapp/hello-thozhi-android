@@ -52,13 +52,19 @@ data class Staff(
 class ThozhiRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
-    suspend fun getVisibleStaff(): List<Staff> {
-        // Offline profiles are intentionally excluded from the user-facing directory.
-        val snapshot = db.collection("staff").get().await()
-        return snapshot.documents.mapNotNull { doc ->
-            doc.toObject(Staff::class.java)?.copy(id = doc.id)
-        }.sortedWith(compareBy<Staff> { it.status != "ONLINE" }.thenBy { it.name })
+  suspend fun getVisibleStaff(): List<Staff> {
+    val snapshot = db.collection("staff").get().await()
+
+    android.util.Log.d("THOZHI_DEBUG", "Staff documents found: ${snapshot.size()}")
+
+    snapshot.documents.forEach {
+        android.util.Log.d("THOZHI_DEBUG", "Staff data: ${it.data}")
     }
+
+    return snapshot.documents.mapNotNull { doc ->
+        doc.toObject(Staff::class.java)?.copy(id = doc.id)
+    }
+  }  
 }
 
 
