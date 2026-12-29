@@ -52,35 +52,36 @@ data class Staff(
 class ThozhiRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
-  suspend fun getVisibleStaff(): List<Staff> {
-    val snapshot = db.collection("staff")
-        .get(com.google.firebase.firestore.Source.SERVER)
-        .await()
+    suspend fun getVisibleStaff(): List<Staff> {
+        val snapshot = db.collection("staff").get().await()
 
-    return snapshot.documents.mapNotNull { doc ->
-        val staff = doc.toObject(Staff::class.java)
-        staff?.copy(
-            id = doc.id,
-            status = doc.getString("status") ?: "OFFLINE"
+        android.util.Log.d(
+            "THOZHI_DEBUG",
+            "Staff documents found: ${snapshot.size()}"
         )
-    }.filter {
-        it.status.trim().uppercase() == "ONLINE" ||
-        it.status.trim().uppercase() == "BUSY"
-    }.sortedWith(
-        compareBy<Staff> { it.status.trim().uppercase() != "ONLINE" }
-            .thenBy { it.name }
-    )
-  }
-    val snapshot = db.collection("staff").get().await()
 
-android.util.Log.d("THOZHI_DEBUG", "Staff documents found: ${snapshot.size()}")
+        snapshot.documents.forEach { doc ->
+            android.util.Log.d(
+                "THOZHI_DEBUG",
+                "Staff data: ${doc.data}"
+            )
+        }
 
-snapshot.documents.forEach { doc ->
-    android.util.Log.d("THOZHI_DEBUG", "Staff data: ${doc.data}")
-}
-
-
-class OtpAuth {
+        return snapshot.documents.mapNotNull { doc ->
+            val staff = doc.toObject(Staff::class.java)
+            staff?.copy(
+                id = doc.id,
+                status = doc.getString("status") ?: "OFFLINE"
+            )
+        }.filter {
+            it.status.trim().uppercase() in listOf("ONLINE", "BUSY")
+        }.sortedWith(
+            compareBy<Staff> {
+                it.status.trim().uppercase() != "ONLINE"
+            }.thenBy { it.name }
+        )
+    }
+    class OtpAuth {
     private val auth = FirebaseAuth.getInstance()
 
     fun requestOtp(
