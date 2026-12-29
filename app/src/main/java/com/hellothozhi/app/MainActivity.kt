@@ -78,7 +78,9 @@ class OtpAuth {
                 override fun onVerificationCompleted(credential: com.google.firebase.auth.PhoneAuthCredential) {
                     auth.signInWithCredential(credential)
                 }
-                override fun onVerificationFailed(e: com.google.firebase.FirebaseException)
+                override fun onVerificationFailed(e: com.google.firebase.FirebaseException) {
+    e.printStackTrace()
+                }
                 override fun onCodeSent(id: String, token: PhoneAuthProvider.ForceResendingToken) { onCodeSent(id) }
             }).build()
         PhoneAuthProvider.verifyPhoneNumber(options)
