@@ -260,7 +260,7 @@ fun StaffDirectory(onSignOut: () -> Unit) {
         } else {
             Column(Modifier.padding(padding).fillMaxSize().padding(16.dp)) {
                 Text("Available Thozhi", style = MaterialTheme.typography.headlineSmall)
-                Text("${online.size} online now", color = MaterialTheme.colorScheme.primary)
+                Text("${staff.size} online now", color = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.height(12.dp))
                 if (loading) CircularProgressIndicator()
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
