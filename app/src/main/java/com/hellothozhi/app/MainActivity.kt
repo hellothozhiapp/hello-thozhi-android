@@ -208,7 +208,9 @@ fun PhoneOtpLogin(onSignedIn: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
+fun StaffDirectory(onSignOut: () -> Unit) {
 fun StaffDirectory(onSignOut: () -> Unit) {
     val repo = remember { ThozhiRepository() }
     var staff by remember { mutableStateOf<List<Staff>>(emptyList()) }
