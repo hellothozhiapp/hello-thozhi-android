@@ -79,7 +79,7 @@ class ThozhiRepository(
                 id = doc.id,
                 name = doc.getString("name") ?: "",
                 photoUrl = doc.getString("photoUrl") ?: "",
-                status = doc.getString("status") ?: "OFFLINE",
+                status = (doc.get("status") as? String)?.trim() ?: "OFFLINE",
                 languages = languages,
                 intro = doc.getString("intro") ?: "",
                 lifetimeCompletedMinutes =
