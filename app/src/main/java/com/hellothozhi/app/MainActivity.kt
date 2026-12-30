@@ -55,36 +55,44 @@ data class Staff(
 class ThozhiRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
-    suspend fun getVisibleStaff(): List<Staff> {
-        val snapshot = db.collection("staff")
-            .get()
-            .await()
+    
+suspend fun getVisibleStaff(): List<Staff> {
+    val snapshot = db.collection("staff")
+        .get()
+        .await()
 
-        return snapshot.documents.map { doc ->
-            Staff(
-                id = doc.id,
-                name = doc.get("name")?.toString() ?: "",
-                photoUrl = doc.get("photoUrl")?.toString() ?: "",
-                status = doc.get("status")
-                    ?.toString()
-                    ?.trim()
-                    ?.uppercase()
-                    ?: "OFFLINE",
-                languages = (doc.get("languages") as? List<*>)
-                    ?.mapNotNull { it?.toString() }
-                    ?: emptyList(),
-                intro = doc.get("intro")?.toString() ?: "",
-                lifetimeCompletedMinutes =
-                    (doc.get("lifetimeCompletedMinutes") as? Number)
-                        ?.toLong() ?: 0L
-            )
-        }.filter {
-            it.status == "ONLINE" || it.status == "BUSY"
-        }.sortedWith(
-            compareBy<Staff> { it.status != "ONLINE" }
-                .thenBy { it.name }        )
-    }
-}
+    return snapshot.documents.mapNotNull { doc ->
+
+        val status = doc.get("status")
+            ?.toString()
+            ?.trim()
+            ?.uppercase()
+            ?: "OFFLINE"
+
+        if (status != "ONLINE" && status != "BUSY") {
+            return@mapNotNull null
+        }
+
+        val languages = (doc.get("languages") as? List<*>)
+            ?.mapNotNull { it?.toString() }
+            ?: emptyList()
+
+        Staff(
+            id = doc.id,
+            name = doc.get("name")?.toString() ?: "",
+            photoUrl = doc.get("photoUrl")?.toString() ?: "",
+            status = status,
+            languages = languages,
+            intro = doc.get("intro")?.toString() ?: "",
+            lifetimeCompletedMinutes =
+                (doc.get("lifetimeCompletedMinutes") as? Number)
+                    ?.toLong() ?: 0L
+        )
+    }.sortedWith(
+        compareBy<Staff> { it.status != "ONLINE" }
+            .thenBy { it.name }
+    )
+}    
 
 class OtpAuth {
     private val auth = FirebaseAuth.getInstance()
