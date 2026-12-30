@@ -64,7 +64,6 @@ class ThozhiRepository(
             .await()
 
         return snapshot.documents.mapNotNull { doc ->
-
             val status = doc.get("status")
                 ?.toString()
                 ?.trim()
@@ -113,7 +112,6 @@ class OtpAuth {
             .setActivity(activity)
             .setCallbacks(
                 object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
-
                     override fun onVerificationCompleted(
                         credential: PhoneAuthCredential
                     ) {
@@ -198,9 +196,7 @@ fun PhoneOtpLogin(onSignedIn: () -> Unit) {
         )
 
         Spacer(Modifier.height(8.dp))
-
         Text("உங்கள் மொபைல் எண்ணை உள்ளிட்டு தொடரவும்")
-
         Spacer(Modifier.height(24.dp))
 
         OutlinedTextField(
@@ -328,7 +324,6 @@ fun PhoneOtpLogin(onSignedIn: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StaffDirectory(onSignOut: () -> Unit) {
-
     val repo = remember { ThozhiRepository() }
 
     var staff by remember {
@@ -370,14 +365,12 @@ fun StaffDirectory(onSignOut: () -> Unit) {
             )
         }
     ) { padding ->
-
         if (selected != null) {
             StaffProfile(
                 staff = selected!!,
                 onBack = { selected = null }
             )
         } else {
-
             Column(
                 modifier = Modifier
                     .padding(padding)
