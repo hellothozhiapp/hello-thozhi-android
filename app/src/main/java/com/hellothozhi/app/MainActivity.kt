@@ -93,7 +93,7 @@ suspend fun getVisibleStaff(): List<Staff> {
             .thenBy { it.name }
     )
 }    
-
+}
 class OtpAuth {
     private val auth = FirebaseAuth.getInstance()
 
