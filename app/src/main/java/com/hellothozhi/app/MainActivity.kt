@@ -529,4 +529,3 @@ fun StaffProfile(staff: Staff, onBack: () -> Unit) {
         }
     }
 }
-}
