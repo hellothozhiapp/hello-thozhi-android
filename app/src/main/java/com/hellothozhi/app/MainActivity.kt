@@ -1,3 +1,4 @@
+
 package com.hellothozhi.app
 
 import android.os.Bundle
@@ -7,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Person
@@ -16,14 +18,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseException
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.PhoneAuthCredential
 import com.google.firebase.auth.PhoneAuthOptions
 import com.google.firebase.auth.PhoneAuthProvider
-import com.google.firebase.auth.PhoneAuthCredential
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -40,6 +41,9 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+}
+
+// STAFF DATA
 data class Staff(
     val id: String = "",
     val name: String = "",
@@ -50,48 +54,50 @@ data class Staff(
     val lifetimeCompletedMinutes: Long = 0
 )
 
+// FIRESTORE REPOSITORY
 class ThozhiRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
-    
-suspend fun getVisibleStaff(): List<Staff> {
-    val snapshot = db.collection("staff")
-        .get()
-        .await()
+    suspend fun getVisibleStaff(): List<Staff> {
+        val snapshot = db.collection("staff")
+            .get()
+            .await()
 
-    return snapshot.documents.mapNotNull { doc ->
+        return snapshot.documents.mapNotNull { doc ->
 
-        val status = doc.get("status")
-            ?.toString()
-            ?.trim()
-            ?.uppercase()
-            ?: "OFFLINE"
+            val status = doc.get("status")
+                ?.toString()
+                ?.trim()
+                ?.uppercase()
+                ?: "OFFLINE"
 
-        if (status != "ONLINE" && status != "BUSY") {
-            return@mapNotNull null
-        }
+            if (status != "ONLINE" && status != "BUSY") {
+                return@mapNotNull null
+            }
 
-        val languages = (doc.get("languages") as? List<*>)
-            ?.mapNotNull { it?.toString() }
-            ?: emptyList()
+            val languages = (doc.get("languages") as? List<*>)
+                ?.mapNotNull { it?.toString() }
+                ?: emptyList()
 
-        Staff(
-            id = doc.id,
-            name = doc.get("name")?.toString() ?: "",
-            photoUrl = doc.get("photoUrl")?.toString() ?: "",
-            status = status,
-            languages = languages,
-            intro = doc.get("intro")?.toString() ?: "",
-            lifetimeCompletedMinutes =
-                (doc.get("lifetimeCompletedMinutes") as? Number)
-                    ?.toLong() ?: 0L
+            Staff(
+                id = doc.id,
+                name = doc.get("name")?.toString() ?: "",
+                photoUrl = doc.get("photoUrl")?.toString() ?: "",
+                status = status,
+                languages = languages,
+                intro = doc.get("intro")?.toString() ?: "",
+                lifetimeCompletedMinutes =
+                    (doc.get("lifetimeCompletedMinutes") as? Number)
+                        ?.toLong() ?: 0L
+            )
+        }.sortedWith(
+            compareBy<Staff> { it.status != "ONLINE" }
+                .thenBy { it.name }
         )
-    }.sortedWith(
-        compareBy<Staff> { it.status != "ONLINE" }
-            .thenBy { it.name }
-    )
-}    
+    }
 }
+
+// OTP AUTHENTICATION
 class OtpAuth {
     private val auth = FirebaseAuth.getInstance()
 
@@ -101,34 +107,34 @@ class OtpAuth {
         onCodeSent: (String) -> Unit,
         onFailure: (String) -> Unit
     ) {
-    
-    val options = PhoneAuthOptions.newBuilder(auth)
+        val options = PhoneAuthOptions.newBuilder(auth)
             .setPhoneNumber(phoneE164)
             .setTimeout(60L, TimeUnit.SECONDS)
             .setActivity(activity)
-            .setCallbacks(object :
-                PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+            .setCallbacks(
+                object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
 
-                override fun onVerificationCompleted(
-                    credential: PhoneAuthCredential
-                ) {
-                    auth.signInWithCredential(credential)
-                        .addOnFailureListener { error ->
-                            onFailure(error.message ?: "Login failed")
-                        }
-                }
+                    override fun onVerificationCompleted(
+                        credential: PhoneAuthCredential
+                    ) {
+                        auth.signInWithCredential(credential)
+                            .addOnFailureListener { error ->
+                                onFailure(error.message ?: "Login failed")
+                            }
+                    }
 
-                override fun onVerificationFailed(e: FirebaseException) {
-                    onFailure(e.message ?: "OTP failed")
-                }
+                    override fun onVerificationFailed(e: FirebaseException) {
+                        onFailure(e.message ?: "OTP failed")
+                    }
 
-                override fun onCodeSent(
-                    id: String,
-                    token: PhoneAuthProvider.ForceResendingToken
-                ) {
-                    onCodeSent(id)
+                    override fun onCodeSent(
+                        id: String,
+                        token: PhoneAuthProvider.ForceResendingToken
+                    ) {
+                        onCodeSent(id)
+                    }
                 }
-            })
+            )
             .build()
 
         PhoneAuthProvider.verifyPhoneNumber(options)
@@ -142,9 +148,11 @@ class OtpAuth {
     }
 }
 
+// MAIN APP
 @Composable
 fun HelloThozhiApp() {
     val auth = remember { FirebaseAuth.getInstance() }
+
     var signedIn by remember {
         mutableStateOf(auth.currentUser != null)
     }
@@ -163,6 +171,7 @@ fun HelloThozhiApp() {
     }
 }
 
+// PHONE OTP LOGIN
 @Composable
 fun PhoneOtpLogin(onSignedIn: () -> Unit) {
     val context = LocalContext.current
@@ -177,7 +186,9 @@ fun PhoneOtpLogin(onSignedIn: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
 
     Column(
-        Modifier.fillMaxSize().padding(24.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -187,7 +198,9 @@ fun PhoneOtpLogin(onSignedIn: () -> Unit) {
         )
 
         Spacer(Modifier.height(8.dp))
+
         Text("உங்கள் மொபைல் எண்ணை உள்ளிட்டு தொடரவும்")
+
         Spacer(Modifier.height(24.dp))
 
         OutlinedTextField(
@@ -224,7 +237,8 @@ fun PhoneOtpLogin(onSignedIn: () -> Unit) {
             enabled = !busy && (
                 if (verificationId == null)
                     phone.filter { it.isDigit() }.length == 12
-                else otp.length == 6
+                else
+                    otp.length == 6
             ),
             onClick = {
                 busy = true
@@ -233,7 +247,8 @@ fun PhoneOtpLogin(onSignedIn: () -> Unit) {
                 if (verificationId == null) {
                     if (activity == null) {
                         busy = false
-                        message = "Please open the app on an Android device."
+                        message =
+                            "Please open the app on an Android device."
                     } else {
                         auth.requestOtp(
                             activity = activity,
@@ -241,7 +256,8 @@ fun PhoneOtpLogin(onSignedIn: () -> Unit) {
                             onCodeSent = { id ->
                                 verificationId = id
                                 busy = false
-                                message = "OTP அனுப்பப்பட்டது. SMS-ல் வந்த குறியீட்டை உள்ளிடுங்கள்."
+                                message =
+                                    "OTP அனுப்பப்பட்டது. SMS-ல் வந்த குறியீட்டை உள்ளிடுங்கள்."
                             },
                             onFailure = { error ->
                                 busy = false
@@ -268,27 +284,34 @@ fun PhoneOtpLogin(onSignedIn: () -> Unit) {
         ) {
             if (busy) {
                 CircularProgressIndicator(
-                    Modifier.size(18.dp),
+                    modifier = Modifier.size(18.dp),
                     strokeWidth = 2.dp
                 )
             } else {
                 Text(
-                    if (verificationId == null) "Send OTP"
-                    else "Verify OTP"
+                    if (verificationId == null)
+                        "Send OTP"
+                    else
+                        "Verify OTP"
                 )
             }
         }
 
         message?.let {
             Spacer(Modifier.height(12.dp))
-            Text(it, color = MaterialTheme.colorScheme.error)
+            Text(
+                it,
+                color = MaterialTheme.colorScheme.error
+            )
         }
 
-        TextButton(onClick = {
-            verificationId = null
-            otp = ""
-            message = null
-        }) {
+        TextButton(
+            onClick = {
+                verificationId = null
+                otp = ""
+                message = null
+            }
+        ) {
             Text("Change mobile number")
         }
 
@@ -301,6 +324,7 @@ fun PhoneOtpLogin(onSignedIn: () -> Unit) {
     }
 }
 
+// STAFF DIRECTORY
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StaffDirectory(onSignOut: () -> Unit) {
@@ -315,18 +339,20 @@ fun StaffDirectory(onSignOut: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<Staff?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
+
     LaunchedEffect(refreshKey) {
-    loading = true
-    try {
-        staff = repo.getVisibleStaff()
-        error = null
-    } catch (e: Exception) {
-        error = e.localizedMessage ?: "Staff loading failed"
-    } finally {
-        loading = false
+        loading = true
+
+        try {
+            staff = repo.getVisibleStaff()
+            error = null
+        } catch (e: Exception) {
+            error = e.localizedMessage ?: "Staff loading failed"
+        } finally {
+            loading = false
+        }
     }
-    }
-    
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -347,13 +373,14 @@ fun StaffDirectory(onSignOut: () -> Unit) {
 
         if (selected != null) {
             StaffProfile(
-                selected!!,
+                staff = selected!!,
                 onBack = { selected = null }
             )
         } else {
 
             Column(
-                Modifier.padding(padding)
+                modifier = Modifier
+                    .padding(padding)
                     .fillMaxSize()
                     .padding(16.dp)
             ) {
@@ -362,18 +389,24 @@ fun StaffDirectory(onSignOut: () -> Unit) {
                     style = MaterialTheme.typography.headlineSmall
                 )
 
-                val online = staff.filter { it.status == "ONLINE" }
-                val busy = staff.filter { it.status == "BUSY" }
+                val online = staff.filter {
+                    it.status == "ONLINE"
+                }
+
+                val busy = staff.filter {
+                    it.status == "BUSY"
+                }
 
                 TextButton(
-    onClick = {
-        loading = true
-        error = null
-        refreshKey++
-    }
-) {
-    Text("Refresh")
+                    onClick = {
+                        loading = true
+                        error = null
+                        refreshKey++
+                    }
+                ) {
+                    Text("Refresh")
                 }
+
                 Spacer(Modifier.height(12.dp))
 
                 if (loading) {
@@ -390,14 +423,22 @@ fun StaffDirectory(onSignOut: () -> Unit) {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (!loading && error == null && online.isEmpty() && busy.isEmpty()) {
-                   item {
-                 Text("No Thozhi available. Please try Refresh.")
-    }
+                    if (
+                        !loading &&
+                        error == null &&
+                        online.isEmpty() &&
+                        busy.isEmpty()
+                    ) {
+                        item {
+                            Text(
+                                "No Thozhi available. Please try Refresh."
+                            )
+                        }
                     }
+
                     items(online, key = { it.id }) { item ->
                         StaffCard(
-                            item,
+                            staff = item,
                             onClick = { selected = item },
                             canCall = true
                         )
@@ -414,7 +455,7 @@ fun StaffDirectory(onSignOut: () -> Unit) {
 
                         items(busy, key = { it.id }) { item ->
                             StaffCard(
-                                item,
+                                staff = item,
                                 onClick = { selected = item },
                                 canCall = false
                             )
@@ -426,6 +467,7 @@ fun StaffDirectory(onSignOut: () -> Unit) {
     }
 }
 
+// STAFF CARD
 @Composable
 fun StaffCard(
     staff: Staff,
@@ -433,10 +475,12 @@ fun StaffCard(
     canCall: Boolean
 ) {
     Card(
-        Modifier.fillMaxWidth().clickable(onClick = onClick)
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
     ) {
         Row(
-            Modifier.padding(14.dp),
+            modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -453,19 +497,25 @@ fun StaffCard(
                     style = MaterialTheme.typography.titleMedium
                 )
 
-                Text("${staff.lifetimeCompletedMinutes} completed call minutes")
+                Text(
+                    "${staff.lifetimeCompletedMinutes} completed call minutes"
+                )
 
                 Text(
                     if (canCall) "Online" else "Busy",
                     color = if (canCall)
                         MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.tertiary
+                    else
+                        MaterialTheme.colorScheme.tertiary
                 )
             }
 
             if (canCall) {
                 FilledTonalButton(onClick = onClick) {
-                    Icon(Icons.Default.Call, contentDescription = null)
+                    Icon(
+                        Icons.Default.Call,
+                        contentDescription = null
+                    )
                     Spacer(Modifier.width(4.dp))
                     Text("Profile")
                 }
@@ -479,10 +529,16 @@ fun StaffCard(
     }
 }
 
+// STAFF PROFILE
 @Composable
-fun StaffProfile(staff: Staff, onBack: () -> Unit) {
+fun StaffProfile(
+    staff: Staff,
+    onBack: () -> Unit
+) {
     Column(
-        Modifier.fillMaxSize().padding(20.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         TextButton(onClick = onBack) {
@@ -500,11 +556,15 @@ fun StaffProfile(staff: Staff, onBack: () -> Unit) {
             style = MaterialTheme.typography.headlineMedium
         )
 
-        Text("${staff.lifetimeCompletedMinutes} completed call minutes")
+        Text(
+            "${staff.lifetimeCompletedMinutes} completed call minutes"
+        )
 
         Text(
             "Languages: ${
-                staff.languages.joinToString().ifBlank { "Not added yet" }
+                staff.languages.joinToString().ifBlank {
+                    "Not added yet"
+                }
             }"
         )
 
