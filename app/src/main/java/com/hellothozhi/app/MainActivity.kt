@@ -54,6 +54,7 @@ data class Staff(
     val lifetimeCompletedMinutes: Long = 0
 )
 
+
 // FIRESTORE REPOSITORY
 class ThozhiRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
@@ -62,14 +63,14 @@ class ThozhiRepository(
         val snapshot = db.collection("staff")
             .get()
             .await()
-        return snapshot.documents.mapNotNull { doc ->
 
-            val status = doc.get("status")
-                ?.toString()
+        return snapshot.documents.mapNotNull { doc ->
+            val status = doc.getString("status")
                 ?.trim()
-                ?.uppercase()
-                ?: "OFFLINE"
-// TEMPORARY: show all staff statuses for testing
+                ?.uppercase() ?: "OFFLINE"
+
+            if (status != "ONLINE" && status != "BUSY") {
+                return@mapNotNull null
             }
 
             val languages = (doc.get("languages") as? List<*>)
@@ -78,17 +79,16 @@ class ThozhiRepository(
 
             Staff(
                 id = doc.id,
-                name = doc.get("name")?.toString() ?: "",
-                photoUrl = doc.get("photoUrl")?.toString() ?: "",
+                name = doc.getString("name") ?: "",
+                photoUrl = doc.getString("photoUrl") ?: "",
                 status = status,
                 languages = languages,
-                intro = doc.get("intro")?.toString() ?: "",
+                intro = doc.getString("intro") ?: "",
                 lifetimeCompletedMinutes =
-                    (doc.get("lifetimeCompletedMinutes") as? Number)
-                        ?.toLong() ?: 0L
+                    (doc.get("lifetimeCompletedMinutes") as? Number)?.toLong() ?: 0L
             )
         }.sortedWith(
-            compareBy<Staff> { it.status != "ONLINE" }
+            compareBy<Staff> { if (it.status == "ONLINE") 0 else 1 }
                 .thenBy { it.name }
         )
     }
