@@ -562,8 +562,12 @@ fun StaffProfile(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        TextButton(onClick = onBack) {
-            Text("← Back")
+        Row(
+    verticalAlignment = Alignment.CenterVertically
+) {
+    TextButton(onClick = onBack) {
+        Text("← Back")
+    }
         }
 
         Icon(
