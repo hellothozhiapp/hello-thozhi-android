@@ -342,8 +342,7 @@ fun StaffDirectory(onSignOut: () -> Unit) {
             staff = repo.getVisibleStaff()
             error = null
         } catch (e: Exception) {
-            error = e.localizedMessage ?: "Staff loading failed"
-        } finally {
+            error = e.toString()
             loading = false
         }
     }
