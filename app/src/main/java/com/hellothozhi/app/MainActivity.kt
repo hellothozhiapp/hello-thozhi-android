@@ -460,7 +460,7 @@ fun StaffDirectory(onSignOut: () -> Unit) {
     selected = item.copy(
         status = item.status.trim().uppercase()
     )
-                            }
+                            },
                             canCall = true
                         )
                     }
