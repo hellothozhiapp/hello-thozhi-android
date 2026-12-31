@@ -64,6 +64,7 @@ class ThozhiRepository(
             .await()
 
         return snapshot.documents.mapNotNull { doc ->
+
             val status = doc.get("status")
                 ?.toString()
                 ?.trim()
@@ -104,7 +105,8 @@ class OtpAuth {
         activity: android.app.Activity,
         phoneE164: String,
         onCodeSent: (String) -> Unit,
-        onFailure: (String) -> Unit
+        onFailure: (String) -> Unit,
+        onAutoVerified: () -> Unit
     ) {
         val options = PhoneAuthOptions.newBuilder(auth)
             .setPhoneNumber(phoneE164)
@@ -112,12 +114,18 @@ class OtpAuth {
             .setActivity(activity)
             .setCallbacks(
                 object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+
                     override fun onVerificationCompleted(
                         credential: PhoneAuthCredential
                     ) {
                         auth.signInWithCredential(credential)
+                            .addOnSuccessListener {
+                                onAutoVerified()
+                            }
                             .addOnFailureListener { error ->
-                                onFailure(error.message ?: "Login failed")
+                                onFailure(
+                                    error.message ?: "Login failed"
+                                )
                             }
                     }
 
@@ -258,6 +266,10 @@ fun PhoneOtpLogin(onSignedIn: () -> Unit) {
                             onFailure = { error ->
                                 busy = false
                                 message = error
+                            },
+                            onAutoVerified = {
+                                busy = false
+                                onSignedIn()
                             }
                         )
                     }
@@ -324,6 +336,7 @@ fun PhoneOtpLogin(onSignedIn: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StaffDirectory(onSignOut: () -> Unit) {
+
     val repo = remember { ThozhiRepository() }
 
     var staff by remember {
@@ -337,12 +350,14 @@ fun StaffDirectory(onSignOut: () -> Unit) {
 
     LaunchedEffect(refreshKey) {
         loading = true
+        error = null
 
         try {
             staff = repo.getVisibleStaff()
-            error = null
         } catch (e: Exception) {
             error = e.toString()
+            staff = emptyList()
+        } finally {
             loading = false
         }
     }
@@ -364,12 +379,14 @@ fun StaffDirectory(onSignOut: () -> Unit) {
             )
         }
     ) { padding ->
+
         if (selected != null) {
             StaffProfile(
                 staff = selected!!,
                 onBack = { selected = null }
             )
         } else {
+
             Column(
                 modifier = Modifier
                     .padding(padding)
@@ -391,10 +408,9 @@ fun StaffDirectory(onSignOut: () -> Unit) {
 
                 TextButton(
                     onClick = {
-                        loading = true
-                        error = null
                         refreshKey++
-                    }
+                    },
+                    enabled = !loading
                 ) {
                     Text("Refresh")
                 }
@@ -424,6 +440,15 @@ fun StaffDirectory(onSignOut: () -> Unit) {
                         item {
                             Text(
                                 "No Thozhi available. Please try Refresh."
+                            )
+                        }
+                    }
+
+                    if (online.isNotEmpty()) {
+                        item {
+                            Text(
+                                "Online now",
+                                style = MaterialTheme.typography.titleMedium
                             )
                         }
                     }
