@@ -381,12 +381,14 @@ fun StaffDirectory(onSignOut: () -> Unit) {
         }
     ) { padding ->
 
-        if (selected != null) {
-            StaffProfile(
-                staff = selected!!,
-                onBack = { selected = null }
-            )
-        } else {
+                if (selected != null) {
+            Box(modifier = Modifier.padding(padding)) {
+                StaffProfile(
+                    staff = selected!!,
+                    onBack = { selected = null }
+                )
+            }
+        } else {         
 
             Column(
                 modifier = Modifier
