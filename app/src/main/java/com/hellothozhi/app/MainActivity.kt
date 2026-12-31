@@ -754,7 +754,7 @@ fun AdminPanel(
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.width(4.dp))
                 Text("Add Staff")
-                }
+            }
         }
 
         Spacer(Modifier.height(8.dp))
@@ -780,8 +780,8 @@ fun AdminPanel(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     item.name,
-                                    style = MaterialTheme.
-                                    )
+                                    style = MaterialTheme.typography.titleMedium
+                                )
                                 Text(
                                     item.phone.ifBlank { "No phone saved" },
                                     style = MaterialTheme.typography.bodySmall
@@ -806,7 +806,6 @@ fun AdminPanel(
                                             error = e.localizedMessage
                                         }
                                     }
-                                    }
                                 }
                             ) {
                                 Icon(Icons.Default.Delete, contentDescription = "Delete")
@@ -827,7 +826,8 @@ fun AdminPanel(
                                         )
                                     ) {
                                         Text(
-                                            st,style = MaterialTheme.typography.labelSmall
+                                            st,
+                                            style = MaterialTheme.typography.labelSmall
                                         )
                                     }
                                 } else {
@@ -850,14 +850,14 @@ fun AdminPanel(
                                         Text(
                                             st,
                                             style = MaterialTheme.typography.labelSmall
-                                        )
+                                                                                  )
                                     }
                                 }
                             }
                         }
                     }
                 }
-                }
+            }
         }
     }
 
@@ -966,7 +966,7 @@ fun AdminPanel(
         var name by remember(item.id) { mutableStateOf(item.name) }
         var languagesText by remember(item.id) {
             mutableStateOf(item.languages.joinToString(", "))
-            }
+        }
         var intro by remember(item.id) { mutableStateOf(item.intro) }
         var saving by remember { mutableStateOf(false) }
 
@@ -1019,7 +1019,7 @@ fun AdminPanel(
                                 )
                                 editing = null
                                 refreshKey++
-                                catch (e: Exception) {
+                            } catch (e: Exception) {
                                 error = e.localizedMessage
                             } finally {
                                 saving = false
@@ -1104,7 +1104,7 @@ fun StaffHome(onSignOut: () -> Unit) {
                         Button(onClick = { }) { Text(st) }
                     } else {
                         OutlinedButton(
-                            onClick = {
+onClick = {
                                 val scope = kotlinx.coroutines.MainScope()
                                 // use coroutine from composable scope properly below
                             }
@@ -1129,7 +1129,7 @@ fun StaffHome(onSignOut: () -> Unit) {
                 "Incoming calls setup pending",
                 style = MaterialTheme.typography.bodySmall
             )
-            }
+        }
     }
 }
 
