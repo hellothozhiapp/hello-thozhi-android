@@ -625,4 +625,80 @@ fun StaffCard(
                     Text("Profile")
                 }
             } else {
-              
+                  FilledTonalButton(
+                    onClick = onClick
+                ) {
+                    Icon(
+                        Icons.Default.Person,
+                        contentDescription = null
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("Profile")
+                }
+            }
+        }
+    }
+}
+
+// STAFF PROFILE
+@Composable
+fun StaffProfile(
+    staff: Staff,
+    onBack: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        TextButton(onClick = onBack) {
+            Text("← Back")
+        }
+
+        Icon(
+            Icons.Default.Person,
+            contentDescription = null,
+            modifier = Modifier.size(80.dp)
+        )
+
+        Text(
+            staff.name,
+            style = MaterialTheme.typography.headlineMedium
+        )
+
+        Text(
+            if (staff.status == "ONLINE") "Online" else "Busy",
+            color = if (staff.status == "ONLINE")
+                MaterialTheme.colorScheme.primary
+            else
+                MaterialTheme.colorScheme.tertiary
+        )
+
+        Text("Languages: ${staff.languages.joinToString()}")
+
+        Text("About: ${staff.intro}")
+
+        Text(
+            "${staff.lifetimeCompletedMinutes} completed call minutes"
+        )
+
+        Button(
+            onClick = { },
+            enabled = staff.status == "ONLINE",
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                Icons.Default.Call,
+                contentDescription = null
+            )
+            Spacer(Modifier.width(8.dp))
+            Text("Start voice call")
+        }
+
+        Text(
+            "Voice call service setup pending",
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
+}            
