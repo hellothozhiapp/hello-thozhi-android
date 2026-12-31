@@ -11,7 +11,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -59,22 +61,36 @@ data class Staff(
 class ThozhiRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
+    suspend fun isAdmin(phone: String?): Boolean {
+        if (phone.isNullOrBlank()) return false
+        return try {
+            val doc = db.collection("admins")
+                .document(phone.trim())
+                .get(com.google.firebase.firestore.Source.SERVER)
+                .await()
+            doc.exists() && doc.getBoolean("active") == true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     suspend fun getVisibleStaff(): List<Staff> {
+        return getAllStaff().filter {
+            it.status == "ONLINE" || it.status == "BUSY"
+        }
+    }
+
+    suspend fun getAllStaff(): List<Staff> {
         val snapshot = db.collection("staff")
             .get(com.google.firebase.firestore.Source.SERVER)
             .await()
 
-        return snapshot.documents.mapNotNull { doc ->
-
+        return snapshot.documents.map { doc ->
             val status = doc.get("status")
                 ?.toString()
                 ?.trim()
                 ?.uppercase()
                 ?: "OFFLINE"
-
-            if (status != "ONLINE" && status != "BUSY") {
-                return@mapNotNull null
-            }
 
             val languages = (doc.get("languages") as? List<*>)
                 ?.mapNotNull { it?.toString() }
@@ -91,9 +107,45 @@ class ThozhiRepository(
                     (doc.get("lifetimeCompletedMinutes") as? Number)?.toLong() ?: 0L
             )
         }.sortedWith(
-            compareBy<Staff> { if (it.status == "ONLINE") 0 else 1 }
-                .thenBy { it.name }
+            compareBy<Staff> {
+                when (it.status) {
+                    "ONLINE" -> 0
+                    "BUSY" -> 1
+                    else -> 2
+                }
+            }.thenBy { it.name }
         )
+    }
+
+    suspend fun addStaff(
+        name: String,
+        languages: List<String>,
+        intro: String,
+        status: String
+    ) {
+        val data = hashMapOf(
+            "name" to name.trim(),
+            "languages" to languages,
+            "intro" to intro.trim(),
+            "status" to status,
+            "photoUrl" to "",
+            "lifetimeCompletedMinutes" to 0L
+        )
+        db.collection("staff").add(data).await()
+    }
+
+    suspend fun updateStaffStatus(staffId: String, status: String) {
+        db.collection("staff")
+            .document(staffId)
+            .update("status", status)
+            .await()
+    }
+
+    suspend fun deleteStaff(staffId: String) {
+        db.collection("staff")
+            .document(staffId)
+            .delete()
+            .await()
     }
 }
 
@@ -330,12 +382,16 @@ fun PhoneOtpLogin(onSignedIn: () -> Unit) {
     }
 }
 
-// STAFF DIRECTORY + CUSTOMER WALLET
+// STAFF DIRECTORY + CUSTOMER WALLET + ADMIN ACCESS
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StaffDirectory(onSignOut: () -> Unit) {
 
     val repo = remember { ThozhiRepository() }
+    val currentPhone = remember { FirebaseAuth.getInstance().currentUser?.phoneNumber }
+
+    var isAdmin by remember { mutableStateOf(false) }
+    var showAdmin by remember { mutableStateOf(false) }
 
     var staff by remember {
         mutableStateOf<List<Staff>>(emptyList())
@@ -348,6 +404,10 @@ fun StaffDirectory(onSignOut: () -> Unit) {
 
     // CUSTOMER WALLET STATE
     var showRecharge by remember { mutableStateOf(false) }
+
+    LaunchedEffect(currentPhone) {
+        isAdmin = repo.isAdmin(currentPhone)
+    }
 
     LaunchedEffect(refreshKey) {
         loading = true
@@ -373,6 +433,17 @@ fun StaffDirectory(onSignOut: () -> Unit) {
                     )
                 },
                 actions = {
+                    if (isAdmin) {
+                        TextButton(
+                            onClick = {
+                                showAdmin = !showAdmin
+                                selected = null
+                                if (!showAdmin) refreshKey++
+                            }
+                        ) {
+                            Text(if (showAdmin) "Home" else "Admin")
+                        }
+                    }
                     TextButton(onClick = onSignOut) {
                         Text("Sign out")
                     }
@@ -381,14 +452,24 @@ fun StaffDirectory(onSignOut: () -> Unit) {
         }
     ) { padding ->
 
-                if (selected != null) {
+        if (showAdmin && isAdmin) {
+            Box(modifier = Modifier.padding(padding)) {
+                AdminPanel(
+                    repo = repo,
+                    onBack = {
+                        showAdmin = false
+                        refreshKey++
+                    }
+                )
+            }
+        } else if (selected != null) {
             Box(modifier = Modifier.padding(padding)) {
                 StaffProfile(
                     staff = selected!!,
                     onBack = { selected = null }
                 )
             }
-        } else {         
+        } else {
 
             Column(
                 modifier = Modifier
@@ -535,7 +616,7 @@ fun StaffDirectory(onSignOut: () -> Unit) {
                         item {
                             Text(
                                 "No Thozhi available. Please try Refresh."
-                            )
+                     )
                         }
                     }
 
@@ -580,6 +661,228 @@ fun StaffDirectory(onSignOut: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+// ADMIN PANEL
+@Composable
+fun AdminPanel(
+    repo: ThozhiRepository,
+    onBack: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+
+    var allStaff by remember { mutableStateOf<List<Staff>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var showAddDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(refreshKey) {
+        loading = true
+        error = null
+        try {
+            allStaff = repo.getAllStaff()
+        } catch (e: Exception) {
+            error = e.localizedMessage ?: "Failed to load staff"
+        } finally {
+            loading = false
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                "Admin Panel",
+                style = MaterialTheme.typography.headlineSmall
+            )
+            Button(onClick = { showAddDialog = true }) {
+                Icon(Icons.Default.Add, contentDescription = null)
+                Spacer(Modifier.width(4.dp))
+                Text("Add Staff")
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        if (loading) {
+            CircularProgressIndicator()
+        }
+
+        error?.let {
+            Text(it, color = MaterialTheme.colorScheme.error)
+        }
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(allStaff, key = { it.id }) { item ->
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    item.name,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    "Status: ${item.status}",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    scope.launch {
+                                        try {
+                                            repo.deleteStaff(item.id)
+                                            refreshKey++
+                                        } catch (e: Exception) {
+                                            error = e.localizedMessage
+                                        }
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = "Delete"
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(8.dp))
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf("ONLINE", "BUSY", "OFFLINE").forEach { st ->
+                                val isCurrent = item.status == st
+                                if (isCurrent) {
+                                    Button(
+                                        onClick = { },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(st, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                } else {
+                                    OutlinedButton(
+                                        onClick = {
+                                            scope.launch {
+                                                try {
+                                                    repo.updateStaffStatus(item.id, st)
+                                                    refreshKey++
+                                                } catch (e: Exception) {
+                                                    error = e.localizedMessage
+                                                }
+                                            }
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(st, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAddDialog) {
+        var name by remember { mutableStateOf("") }
+        var languagesText by remember { mutableStateOf("Tamil") }
+        var intro by remember { mutableStateOf("") }
+        var status by remember { mutableStateOf("ONLINE") }
+        var saving by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { if (!saving) showAddDialog = false },
+            title = { Text("Add New Staff") },
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = languagesText,
+                        onValueChange = { languagesText = it },
+                        label = { Text("Languages (comma separated)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = intro,
+                        onValueChange = { intro = it },
+                        label = { Text("About / Intro") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("ONLINE", "BUSY", "OFFLINE").forEach { st ->
+                            FilterChip(
+                                selected = status == st,
+                                onClick = { status = st },
+                                label = { Text(st) }
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !saving && name.isNotBlank(),
+                    onClick = {
+                        saving = true
+                        scope.launch {
+                            try {
+                                val langs = languagesText
+                                    .split(",")
+                                    .map { it.trim() }
+                                    .filter { it.isNotEmpty() }
+                                repo.addStaff(name, langs, intro, status)
+                                showAddDialog = false
+                                refreshKey++
+                            } catch (e: Exception) {
+                                error = e.localizedMessage
+                            } finally {
+                                saving = false
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (saving) "Saving..." else "Save")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !saving,
+                    onClick = { showAddDialog = false }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 
