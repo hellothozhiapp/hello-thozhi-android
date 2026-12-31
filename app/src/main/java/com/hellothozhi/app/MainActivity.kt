@@ -54,7 +54,6 @@ data class Staff(
     val lifetimeCompletedMinutes: Long = 0
 )
 
-
 // FIRESTORE REPOSITORY
 class ThozhiRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
@@ -120,9 +119,7 @@ class OtpAuth {
                                 onAutoVerified()
                             }
                             .addOnFailureListener { error ->
-                                onFailure(
-                                    error.message ?: "Login failed"
-                                )
+                                onFailure(error.message ?: "Login failed")
                             }
                     }
 
@@ -329,7 +326,7 @@ fun PhoneOtpLogin(onSignedIn: () -> Unit) {
     }
 }
 
-// STAFF DIRECTORY
+// STAFF DIRECTORY + CUSTOMER WALLET
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StaffDirectory(onSignOut: () -> Unit) {
@@ -344,6 +341,9 @@ fun StaffDirectory(onSignOut: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<Staff?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
+
+    // CUSTOMER WALLET STATE
+    var showRecharge by remember { mutableStateOf(false) }
 
     LaunchedEffect(refreshKey) {
         loading = true
@@ -390,6 +390,93 @@ fun StaffDirectory(onSignOut: () -> Unit) {
                     .fillMaxSize()
                     .padding(16.dp)
             ) {
+
+                // CUSTOMER WALLET
+                Text(
+                    "Welcome to HELLO THOZHI",
+                    style = MaterialTheme.typography.headlineSmall
+                )
+
+                Card(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("My Wallet")
+                            Text(
+                                "0 Coins",
+                                style = MaterialTheme.typography.headlineMedium
+                            )
+                            Text("Recharge and enjoy voice calls")
+                        }
+
+                        Button(
+                            onClick = { showRecharge = true }
+                        ) {
+                            Text("Recharge")
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                if (showRecharge) {
+                    AlertDialog(
+                        onDismissRequest = { showRecharge = false },
+                        title = {
+                            Text("Recharge Packages")
+                        },
+                        text = {
+                            Column(
+                                modifier = Modifier.heightIn(max = 400.dp)
+                            ) {
+                                val packages = listOf(
+                                    "₹50 - 900 Coins",
+                                    "₹75 - 1,350 Coins",
+                                    "₹100 - 1,800 Coins",
+                                    "₹125 - 2,250 Coins",
+                                    "₹150 - 2,700 Coins",
+                                    "₹200 - 3,600 Coins",
+                                    "₹250 - 4,500 Coins",
+                                    "₹500 - 9,000 Coins",
+                                    "₹1,000 - 18,000 Coins"
+                                )
+
+                                packages.forEach { packageItem ->
+                                    OutlinedButton(
+                                        onClick = { },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 3.dp),
+                                        enabled = false
+                                    ) {
+                                        Text(packageItem)
+                                    }
+                                }
+
+                                Text(
+                                    "Payment setup pending",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = { showRecharge = false }
+                            ) {
+                                Text("Close")
+                            }
+                        }
+                    )
+                }
+
                 Text(
                     "Available Thozhi",
                     style = MaterialTheme.typography.headlineSmall
@@ -451,15 +538,15 @@ fun StaffDirectory(onSignOut: () -> Unit) {
                     }
 
                     items(online, key = { it.id }) { item ->
-    StaffCard(
-        staff = item,
-        onClick = {
-            selected = item.copy(
-                status = "ONLINE"
-            )
-        },
-        canCall = true
-    )
+                        StaffCard(
+                            staff = item,
+                            onClick = {
+                                selected = item.copy(
+                                    status = "ONLINE"
+                                )
+                            },
+                            canCall = true
+                        )
                     }
 
                     if (busy.isNotEmpty()) {
@@ -538,74 +625,4 @@ fun StaffCard(
                     Text("Profile")
                 }
             } else {
-                Text(
-                    "Busy",
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
-        }
-    }
-}
-
-// STAFF PROFILE
-@Composable
-fun StaffProfile(
-    staff: Staff,
-    onBack: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(
-    verticalAlignment = Alignment.CenterVertically
-) {
-    TextButton(onClick = onBack) {
-        Text("← Back")
-    }
-        }
-
-        Icon(
-            Icons.Default.Person,
-            contentDescription = null,
-            modifier = Modifier.size(72.dp)
-        )
-
-        Text(
-            staff.name,
-            style = MaterialTheme.typography.headlineMedium
-        )
-
-        Text(
-            "${staff.lifetimeCompletedMinutes} completed call minutes"
-        )
-
-        Text(
-            "Languages: ${
-                staff.languages.joinToString().ifBlank {
-                    "Not added yet"
-                }
-            }"
-        )
-
-        Text(
-            staff.intro.ifBlank {
-                "Introduction will be available soon."
-            }
-        )
-
-        Text("Status: ${staff.status}")
-
-        if (staff.status == "ONLINE") {
-            Button(
-                onClick = {
-                    // Voice call integration will be added later.
-                }
-            ) {
-                Text("Start voice call")
-            }
-        }
-    }
-}
+              
