@@ -754,7 +754,7 @@ fun AdminPanel(
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.width(4.dp))
                 Text("Add Staff")
-            }
+                }
         }
 
         Spacer(Modifier.height(8.dp))
@@ -780,8 +780,8 @@ fun AdminPanel(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     item.name,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
+                                    style = MaterialTheme.
+                                    )
                                 Text(
                                     item.phone.ifBlank { "No phone saved" },
                                     style = MaterialTheme.typography.bodySmall
@@ -806,6 +806,7 @@ fun AdminPanel(
                                             error = e.localizedMessage
                                         }
                                     }
+                                    }
                                 }
                             ) {
                                 Icon(Icons.Default.Delete, contentDescription = "Delete")
@@ -826,8 +827,7 @@ fun AdminPanel(
                                         )
                                     ) {
                                         Text(
-                                            st,
-                                            style = MaterialTheme.typography.labelSmall
+                                            st,style = MaterialTheme.typography.labelSmall
                                         )
                                     }
                                 } else {
@@ -857,7 +857,7 @@ fun AdminPanel(
                         }
                     }
                 }
-            }
+                }
         }
     }
 
@@ -966,7 +966,7 @@ fun AdminPanel(
         var name by remember(item.id) { mutableStateOf(item.name) }
         var languagesText by remember(item.id) {
             mutableStateOf(item.languages.joinToString(", "))
-        }
+            }
         var intro by remember(item.id) { mutableStateOf(item.intro) }
         var saving by remember { mutableStateOf(false) }
 
@@ -1019,7 +1019,7 @@ fun AdminPanel(
                                 )
                                 editing = null
                                 refreshKey++
-                            } catch (e: Exception) {
+                                catch (e: Exception) {
                                 error = e.localizedMessage
                             } finally {
                                 saving = false
@@ -1129,7 +1129,7 @@ fun StaffHome(onSignOut: () -> Unit) {
                 "Incoming calls setup pending",
                 style = MaterialTheme.typography.bodySmall
             )
-        }
+            }
     }
 }
 
@@ -1180,5 +1180,109 @@ fun StatusUpdateRow(
             Spacer(Modifier.height(4.dp))
             Text(it, style = MaterialTheme.typography.bodySmall)
         }
+    }
+}
+
+// ---------- STAFF CARD ----------
+
+@Composable
+fun StaffCard(
+    staff: Staff,
+    onClick: () -> Unit,
+    canCall: Boolean
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.Person,
+                contentDescription = null,
+                modifier = Modifier.size(42.dp)
+            )
+
+            Spacer(Modifier.width(12.dp))
+
+            Column(Modifier.weight(1f)) {
+                Text(
+                    staff.name,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text("${staff.lifetimeCompletedMinutes} completed call minutes")
+                Text(
+                    if (canCall) "Online" else "Busy",
+                    color = if (canCall)
+                        MaterialTheme.colorScheme.primary
+                    else
+                        MaterialTheme.colorScheme.tertiary
+                )
+            }
+
+            FilledTonalButton(onClick = onClick) {
+                Icon(
+                    if (canCall) Icons.Default.Call else Icons.Default.Person,
+                    contentDescription = null
+                )
+                Spacer(Modifier.width(4.dp))
+                Text("Profile")
+            }
+        }
+    }
+}
+
+// ---------- STAFF PROFILE ----------
+
+@Composable
+fun StaffProfile(
+    staff: Staff,
+    onBack: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        TextButton(onClick = onBack) { Text("← Back") }
+
+        Icon(
+            Icons.Default.Person,
+            contentDescription = null,
+            modifier = Modifier.size(80.dp)
+        )
+
+        Text(staff.name, style = MaterialTheme.typography.headlineMedium)
+
+        Text(
+            if (staff.status == "ONLINE") "Online" else "Busy",
+            color = if (staff.status == "ONLINE")
+                MaterialTheme.colorScheme.primary
+            else
+                MaterialTheme.colorScheme.tertiary
+        )
+
+        Text("Languages: ${staff.languages.joinToString()}")
+        Text("About: ${staff.intro}")
+        Text("${staff.lifetimeCompletedMinutes} completed call minutes")
+
+        Button(
+            onClick = { },
+            enabled = staff.status == "ONLINE",
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Default.Call, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Start voice call")
+        }
+
+        Text(
+            "Voice call service setup pending",
+            style = MaterialTheme.typography.bodySmall
+        )
     }
 }
