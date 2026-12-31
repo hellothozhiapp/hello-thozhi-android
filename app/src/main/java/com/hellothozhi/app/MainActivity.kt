@@ -60,13 +60,16 @@ class ThozhiRepository(
 ) {
     suspend fun getVisibleStaff(): List<Staff> {
         val snapshot = db.collection("staff")
-            .get()
+            .get(com.google.firebase.firestore.Source.SERVER)
             .await()
 
         return snapshot.documents.mapNotNull { doc ->
-            val status = doc.getString("status")
+
+            val status = doc.get("status")
+                ?.toString()
                 ?.trim()
-                ?.uppercase() ?: "OFFLINE"
+                ?.uppercase()
+                ?: "OFFLINE"
 
             if (status != "ONLINE" && status != "BUSY") {
                 return@mapNotNull null
@@ -78,11 +81,11 @@ class ThozhiRepository(
 
             Staff(
                 id = doc.id,
-                name = doc.getString("name") ?: "",
-                photoUrl = doc.getString("photoUrl") ?: "",
+                name = doc.get("name")?.toString() ?: "",
+                photoUrl = doc.get("photoUrl")?.toString() ?: "",
                 status = status,
                 languages = languages,
-                intro = doc.getString("intro") ?: "",
+                intro = doc.get("intro")?.toString() ?: "",
                 lifetimeCompletedMinutes =
                     (doc.get("lifetimeCompletedMinutes") as? Number)?.toLong() ?: 0L
             )
@@ -92,7 +95,6 @@ class ThozhiRepository(
         )
     }
 }
-
 // OTP AUTHENTICATION
 class OtpAuth {
     private val auth = FirebaseAuth.getInstance()
@@ -513,8 +515,11 @@ fun StaffDirectory(onSignOut: () -> Unit) {
                 }
 
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+    modifier = Modifier
+        .fillMaxWidth()
+        .weight(1f),
+    verticalArrangement = Arrangement.spacedBy(10.dp)
+) {
                     if (
                         !loading &&
                         error == null &&
