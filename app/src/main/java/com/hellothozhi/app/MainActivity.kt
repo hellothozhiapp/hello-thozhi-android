@@ -1,4 +1,3 @@
-
 package com.hellothozhi.app
 
 import android.os.Bundle
@@ -8,7 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Person
@@ -95,6 +96,7 @@ class ThozhiRepository(
         )
     }
 }
+
 // OTP AUTHENTICATION
 class OtpAuth {
     private val auth = FirebaseAuth.getInstance()
@@ -437,7 +439,9 @@ fun StaffDirectory(onSignOut: () -> Unit) {
                         },
                         text = {
                             Column(
-                                modifier = Modifier.heightIn(max = 400.dp)
+                                modifier = Modifier
+                                    .heightIn(max = 400.dp)
+                                    .verticalScroll(rememberScrollState())
                             ) {
                                 val packages = listOf(
                                     "₹50 - 900 Coins",
@@ -515,11 +519,11 @@ fun StaffDirectory(onSignOut: () -> Unit) {
                 }
 
                 LazyColumn(
-    modifier = Modifier
-        .fillMaxWidth()
-        .weight(1f),
-    verticalArrangement = Arrangement.spacedBy(10.dp)
-) {
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     if (
                         !loading &&
                         error == null &&
@@ -630,7 +634,7 @@ fun StaffCard(
                     Text("Profile")
                 }
             } else {
-                  FilledTonalButton(
+                FilledTonalButton(
                     onClick = onClick
                 ) {
                     Icon(
@@ -706,4 +710,4 @@ fun StaffProfile(
             style = MaterialTheme.typography.bodySmall
         )
     }
-}            
+}
