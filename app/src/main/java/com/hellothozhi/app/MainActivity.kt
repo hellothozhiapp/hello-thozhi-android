@@ -69,9 +69,7 @@ class ThozhiRepository(
                 ?.trim()
                 ?.uppercase()
                 ?: "OFFLINE"
-
-            if (status != "ONLINE" && status != "BUSY") {
-                return@mapNotNull null
+// TEMPORARY: show all staff statuses for testing
             }
 
             val languages = (doc.get("languages") as? List<*>)
