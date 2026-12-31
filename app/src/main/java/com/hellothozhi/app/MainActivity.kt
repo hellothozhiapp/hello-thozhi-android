@@ -456,7 +456,11 @@ fun StaffDirectory(onSignOut: () -> Unit) {
                     items(online, key = { it.id }) { item ->
                         StaffCard(
                             staff = item,
-                            onClick = { selected = item },
+                            onClick = {
+    selected = item.copy(
+        status = item.status.trim().uppercase()
+    )
+                            }
                             canCall = true
                         )
                     }
