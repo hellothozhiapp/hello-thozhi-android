@@ -62,7 +62,6 @@ class ThozhiRepository(
         val snapshot = db.collection("staff")
             .get()
             .await()
-
         return snapshot.documents.mapNotNull { doc ->
 
             val status = doc.get("status")
